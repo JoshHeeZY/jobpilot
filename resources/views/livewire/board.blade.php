@@ -110,6 +110,26 @@
                     </div>
                 </div>
 
+                {{-- Activity timeline (filled in automatically by ApplicationObserver) --}}
+                @if ($editingId && $timeline->isNotEmpty())
+                    <div class="mt-6 border-t border-gray-100 pt-5">
+                        <h3 class="text-sm font-semibold text-gray-900">Activity</h3>
+                        <ol class="mt-3 space-y-3">
+                            @foreach ($timeline as $event)
+                                <li class="flex gap-3" wire:key="event-{{ $event->id }}">
+                                    <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {{ $event->to_status->dotColor() }}"></span>
+                                    <div>
+                                        <p class="text-sm text-gray-800">{{ $event->description() }}</p>
+                                        <p class="text-xs text-gray-500" title="{{ $event->created_at->toDayDateTimeString() }}">
+                                            {{ $event->created_at->format('j M Y') }} · {{ $event->created_at->diffForHumans() }}
+                                        </p>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ol>
+                    </div>
+                @endif
+
                 <div class="mt-6 flex items-center justify-between">
                     <div>
                         @if ($editingId)
