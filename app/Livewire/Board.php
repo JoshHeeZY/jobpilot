@@ -130,6 +130,8 @@ class Board extends Component
         return view('livewire.board', [
             'statuses' => ApplicationStatus::cases(),
             'columns' => $this->columns(),
+            // The timeline is only shown when editing an existing application.
+            'timeline' => $this->editingId ? $this->findOwned($this->editingId)->events : collect(),
         ]);
     }
 
