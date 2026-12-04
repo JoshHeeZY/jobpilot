@@ -6,6 +6,7 @@ use App\Enums\ApplicationStatus as Status;
 use App\Models\Application;
 use App\Models\ApplicationEvent;
 use App\Models\User;
+use App\Services\Matching\DemoCvMatcher;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -24,6 +25,7 @@ class DatabaseSeeder extends Seeder
         $user = User::factory()->create([
             'name' => 'Demo User',
             'email' => 'demo@jobpilot.test',
+            'cv_text' => self::DEMO_CV,
         ]);
 
         $jobs = [
@@ -54,8 +56,38 @@ class DatabaseSeeder extends Seeder
             ]);
 
             $this->addTimeline($application, $daysAgo);
+
+            // A few cards come with a job description and a match already run.
+            if ($description = self::DEMO_JOB_DESCRIPTIONS[$company] ?? null) {
+                $result = (new DemoCvMatcher)->match(self::DEMO_CV, $description, $company, $role);
+                $application->forceFill([
+                    'job_description' => $description,
+                    'match_result' => $result->toArray(),
+                    'matched_at' => now(),
+                ])->save();
+            }
         }
     }
+
+    private const DEMO_CV = <<<'CV'
+        Alex Morgan, Junior Web Developer
+
+        SKILLS
+        PHP, Laravel, Livewire, JavaScript, HTML, CSS, Tailwind CSS, MySQL, SQLite, Git, GitHub Actions, Pest
+
+        PROJECTS
+        JobPilot: job application tracker built with Laravel and Livewire. Kanban board with drag and drop,
+        activity timeline, automated tests with Pest and CI on GitHub Actions.
+
+        EDUCATION
+        BSc Computer Science. Modules: web development, databases (SQL), software engineering (Agile, Scrum).
+        CV;
+
+    private const DEMO_JOB_DESCRIPTIONS = [
+        'Orbit Logistics' => 'We are looking for a Laravel Developer to join our team. You will build and maintain PHP applications using Laravel, MySQL and Redis, write REST APIs consumed by our Vue front end, and deploy with Docker. Experience with automated testing (PHPUnit or Pest) and Git is essential. Nice to have: AWS.',
+        'Northwind Labs' => 'Junior Laravel Developer (Remote). You will work on our Laravel and Livewire platform, styling with Tailwind CSS and writing tests in Pest. Must know PHP, JavaScript, MySQL and Git. We work in an Agile team.',
+        'Cloudharbor' => 'Graduate Software Engineer. Our stack is Python, TypeScript and React on AWS, with PostgreSQL and Kubernetes. You will write automated tests, use Git daily and work in an Agile environment with CI/CD.',
+    ];
 
     /**
      * Give each demo card a believable, backdated history.

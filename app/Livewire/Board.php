@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Contracts\CvMatcher;
 use App\Enums\ApplicationStatus;
 use App\Models\Application;
 use Illuminate\Support\Collection;
@@ -29,6 +30,7 @@ class Board extends Component
     public string $salary = '';
     public string $status = 'wishlist';
     public string $notes = '';
+    public string $job_description = '';
 
     protected function rules(): array
     {
@@ -40,6 +42,7 @@ class Board extends Component
             'salary' => ['nullable', 'string', 'max:255'],
             'status' => ['required', Rule::enum(ApplicationStatus::class)],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'job_description' => ['nullable', 'string', 'max:20000'],
         ];
     }
 
@@ -64,6 +67,7 @@ class Board extends Component
             'salary' => (string) $application->salary,
             'status' => $application->status->value,
             'notes' => (string) $application->notes,
+            'job_description' => (string) $application->job_description,
         ]);
         $this->showForm = true;
     }
@@ -88,6 +92,37 @@ class Board extends Component
 
         $this->showForm = false;
         $this->resetForm();
+    }
+
+    /**
+     * Compare the user's CV with this job's description and save the result.
+     * Laravel gives us whichever CvMatcher is configured (demo for now).
+     */
+    public function analyse(CvMatcher $matcher): void
+    {
+        $application = $this->findOwned($this->editingId);
+
+        $this->validate(['job_description' => ['required', 'string', 'min:50', 'max:20000']], [
+            'job_description.required' => 'Paste the job description first.',
+            'job_description.min' => 'That job description looks too short. Paste the full text.',
+        ]);
+
+        $cv = auth()->user()->cv_text;
+        if (! $cv) {
+            $this->addError('job_description', 'Add your CV on the "My CV" page first.');
+
+            return;
+        }
+
+        $result = $matcher->match($cv, $this->job_description, $application->company, $application->role);
+
+        $application->update([
+            'job_description' => $this->job_description,
+        ]);
+        $application->forceFill([
+            'match_result' => $result->toArray(),
+            'matched_at' => now(),
+        ])->save();
     }
 
     public function delete(int $id): void
@@ -132,6 +167,8 @@ class Board extends Component
             'columns' => $this->columns(),
             // The timeline is only shown when editing an existing application.
             'timeline' => $this->editingId ? $this->findOwned($this->editingId)->events : collect(),
+            'match' => $this->editingId ? $this->findOwned($this->editingId)->matchResult() : null,
+            'hasCv' => filled(auth()->user()->cv_text),
         ]);
     }
 
@@ -166,7 +203,7 @@ class Board extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'company', 'role', 'location', 'url', 'salary', 'status', 'notes']);
+        $this->reset(['editingId', 'company', 'role', 'location', 'url', 'salary', 'status', 'notes', 'job_description']);
         $this->resetValidation();
     }
 }

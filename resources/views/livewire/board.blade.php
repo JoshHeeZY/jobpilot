@@ -43,7 +43,15 @@
                             <article wire:key="card-{{ $card->id }}" data-id="{{ $card->id }}"
                                      wire:click="edit({{ $card->id }})"
                                      class="cursor-grab rounded-md border border-gray-200 bg-white p-3 shadow-sm transition hover:border-indigo-300 hover:shadow active:cursor-grabbing">
-                                <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ $card->company }}</p>
+                                <div class="flex items-start justify-between gap-2">
+                                    <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ $card->company }}</p>
+                                    @if (($cardScore = $card->match_result['score'] ?? null) !== null)
+                                        <span title="CV match"
+                                              class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold {{ $cardScore >= 70 ? 'bg-emerald-50 text-emerald-700' : ($cardScore >= 40 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700') }}">
+                                            {{ $cardScore }}%
+                                        </span>
+                                    @endif
+                                </div>
                                 <p class="mt-0.5 font-medium text-gray-900">{{ $card->role }}</p>
 
                                 <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
@@ -69,7 +77,7 @@
     @if ($showForm)
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-gray-900/50 px-4 py-10"
              wire:click.self="cancel" x-data x-on:keydown.escape.window="$wire.cancel()">
-            <form wire:submit="save" class="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl">
+            <form wire:submit="save" class="w-full max-w-2xl rounded-lg bg-white p-6 shadow-xl">
                 <h2 class="text-lg font-semibold text-gray-900">{{ $editingId ? 'Edit application' : 'Add a job' }}</h2>
 
                 <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -109,6 +117,80 @@
                         <textarea id="notes" wire:model="notes" rows="3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></textarea>
                     </div>
                 </div>
+
+                {{-- CV match: only for jobs that already exist --}}
+                @if ($editingId)
+                    <div class="mt-6 border-t border-gray-100 pt-5">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-semibold text-gray-900">CV match</h3>
+                            <span class="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-500" title="Keyword matching, no AI. An AI engine can be switched on later.">Demo mode</span>
+                        </div>
+
+                        @unless ($hasCv)
+                            <p class="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                                Add your CV on the <a href="{{ route('cv') }}" wire:navigate class="font-medium underline">My CV</a> page to compare it with this job.
+                            </p>
+                        @endunless
+
+                        <x-input-label for="job_description" value="Job description" class="mt-3" />
+                        <textarea id="job_description" wire:model="job_description" rows="5"
+                                  placeholder="Paste the full job description here…"
+                                  class="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></textarea>
+                        <x-input-error :messages="$errors->get('job_description')" class="mt-1" />
+
+                        <button type="button" wire:click="analyse" wire:loading.attr="disabled" wire:target="analyse"
+                                class="mt-3 inline-flex items-center gap-2 rounded-md bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">
+                            <span wire:loading.remove wire:target="analyse">✨ {{ $match ? 'Re-analyse match' : 'Analyse match' }}</span>
+                            <span wire:loading wire:target="analyse">Analysing…</span>
+                        </button>
+
+                        @if ($match)
+                            <div class="mt-4 rounded-lg border border-gray-200 p-4">
+                                @if ($match->score === null)
+                                    <p class="text-sm text-gray-600">Couldn't find any recognisable skills in this job description.</p>
+                                @else
+                                    <div class="flex items-center gap-4">
+                                        <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-xl font-bold {{ $match->score >= 70 ? 'bg-emerald-50 text-emerald-700' : ($match->score >= 40 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700') }}">
+                                            {{ $match->score }}%
+                                        </div>
+                                        <p class="text-sm text-gray-600">
+                                            You match <strong>{{ count($match->matchedSkills) }}</strong> of the
+                                            <strong>{{ count($match->matchedSkills) + count($match->missingSkills) }}</strong> skills this job mentions.
+                                        </p>
+                                    </div>
+
+                                    @if ($match->matchedSkills)
+                                        <p class="mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">You have</p>
+                                        <div class="mt-1 flex flex-wrap gap-1.5">
+                                            @foreach ($match->matchedSkills as $skill)
+                                                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">✓ {{ $skill }}</span>
+                                            @endforeach
+                                        </div>
+                                    @endif
+
+                                    @if ($match->missingSkills)
+                                        <p class="mt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Missing from your CV</p>
+                                        <div class="mt-1 flex flex-wrap gap-1.5">
+                                            @foreach ($match->missingSkills as $skill)
+                                                <span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">✗ {{ $skill }}</span>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                @endif
+
+                                <div class="mt-4" x-data="{ copied: false }">
+                                    <div class="flex items-center justify-between">
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Cover letter opening</p>
+                                        <button type="button" class="text-xs text-indigo-600 hover:underline"
+                                                x-on:click="navigator.clipboard.writeText($refs.letter.innerText); copied = true; setTimeout(() => copied = false, 1500)"
+                                                x-text="copied ? 'Copied ✓' : 'Copy'"></button>
+                                    </div>
+                                    <p x-ref="letter" class="mt-1 whitespace-pre-line rounded-md bg-gray-50 p-3 text-sm text-gray-700">{{ $match->coverLetterOpening }}</p>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                @endif
 
                 {{-- Activity timeline (filled in automatically by ApplicationObserver) --}}
                 @if ($editingId && $timeline->isNotEmpty())

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ApplicationStatus;
 use App\Observers\ApplicationObserver;
+use App\Services\Matching\MatchResult;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +27,7 @@ class Application extends Model
         'position',
         'applied_at',
         'notes',
+        'job_description',
     ];
 
     protected function casts(): array
@@ -33,6 +35,8 @@ class Application extends Model
         return [
             'status' => ApplicationStatus::class,
             'applied_at' => 'date',
+            'match_result' => 'array',
+            'matched_at' => 'datetime',
         ];
     }
 
@@ -45,5 +49,11 @@ class Application extends Model
     public function events(): HasMany
     {
         return $this->hasMany(ApplicationEvent::class)->latest()->latest('id');
+    }
+
+    /** The last CV match for this job, or null if it hasn't been analysed yet. */
+    public function matchResult(): ?MatchResult
+    {
+        return $this->match_result ? MatchResult::fromArray($this->match_result) : null;
     }
 }
