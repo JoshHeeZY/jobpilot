@@ -36,6 +36,9 @@ new class extends Component
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Board') }}
                     </x-nav-link>
+                    <x-nav-link :href="route('cv')" :active="request()->routeIs('cv')" wire:navigate>
+                        {{ __('My CV') }}
+                    </x-nav-link>
                 </div>
             </div>
 
@@ -86,6 +89,9 @@ new class extends Component
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                 {{ __('Board') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('cv')" :active="request()->routeIs('cv')" wire:navigate>
+                {{ __('My CV') }}
             </x-responsive-nav-link>
         </div>
 
